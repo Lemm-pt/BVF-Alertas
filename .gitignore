@@ -1,0 +1,12 @@
+# Ficheiros do sistema
+.DS_Store
+Thumbs.db
+
+# Ficheiros de configuração local
+config.php
+includes/config.php
+
+# Logs
+*.log
+
+# Editor
