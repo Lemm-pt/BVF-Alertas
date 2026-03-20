@@ -1,0 +1,277 @@
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "97a45edd-6cb7-446d-9f2b-94aeb325bb96",
+    });
+  });
+</script>
+
+
+
+97a45edd-6cb7-446d-9f2b-94aeb325bb96
+
+	BVFAlertas
+
+os_v2_app_s6sf5xlmw5cg3hzlssxlgjn3s2qtlxjgvjhecvn6vd3i5ejgnslcwoafu55vtiexxoicsvo72kn25oo2aocb6scypaetd5il72ro3ji
+
+KeyId: qtlxjgvjhecvn6vd3i5ejgnsl
+
+
+copiado do deep
+
+As tuas chaves OneSignal
+
+App ID: 97a45edd-6cb7-446d-9f2b-94aeb325bb96
+REST API Key: qtlxjgvjhecvn6vd3i5ejgnsl
+⚠️ Importante: Guarda estas chaves em local seguro. Nunca as partilhes publicamente (especialmente a API Key).
+
+
+
+🔍 Verificar no dashboard
+Depois de ativares as notificações:
+
+Vai ao OneSignal Dashboard
+
+Audience → All Users
+
+Deves ver o teu utilizador listado
+
+
+
+🔧 Vamos configurar o projeto
+Passo 1: Criar o ficheiro de configuração
+Cria o ficheiro includes/onesignal_config.php:
+
+php
+<?php
+// includes/onesignal_config.php
+define('ONESIGNAL_APP_ID', '97a45edd-6cb7-446d-9f2b-94ae0325bb96');
+define('ONESIGNAL_API_KEY', 'qtlxjgvjhecvn6vd3i5ejgnsl');
+?>
+Passo 2: Atualizar o operacional.php
+No operacional.php, dentro do <head>, adiciona:
+
+html
+<!-- OneSignal SDK -->
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<script>
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async function(OneSignal) {
+    await OneSignal.init({
+      appId: "97a45edd-6cb7-446d-9f2b-94ae0325bb96",
+      safari_web_id: "web.onesignal.auto.xxx",
+      notifyButton: {
+        enable: true,
+        position: 'bottom-right',
+        theme: 'inverse',
+        size: 'medium',
+        showCredit: false,
+        text: {
+          'tip.state.unsubscribed': '🔔 Ativar alertas',
+          'tip.state.subscribed': '✅ Alertas ativos',
+          'tip.state.blocked': '❌ Alertas bloqueados',
+          'message.prenotify': 'Clique para receber alertas do BVF',
+          'message.action.subscribed': 'Obrigado! Vai receber alertas',
+          'message.action.unsubscribed': 'Notificações desativadas',
+          'dialog.main.title': 'Receber alertas do BVF',
+          'dialog.main.button.subscribe': 'ATIVAR NOTIFICAÇÕES',
+          'dialog.main.button.unsubscribe': 'DESATIVAR',
+          'dialog.blocked.title': 'Notificações bloqueadas',
+          'dialog.blocked.message': 'Ative as notificações nas definições do seu browser'
+        }
+      }
+    });
+  });
+  
+  // Quando o utilizador subscrever, guardar no servidor
+  OneSignalDeferred.push(function(OneSignal) {
+    OneSignal.on('subscriptionChange', function(isSubscribed) {
+      if (isSubscribed) {
+        OneSignal.getUserId().then(function(userId) {
+          fetch('ajax/guardar_onesignal.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: userId, subscribed: true })
+          });
+        });
+      }
+    });
+  });
+</script>
+Passo 3: Criar o ficheiro para guardar o ID
+Cria ajax/guardar_onesignal.php:
+
+php
+<?php
+session_start();
+include("../includes/db.php");
+
+if (!isset($_SESSION["user"])) {
+    http_response_code(401);
+    exit();
+}
+
+$data = json_decode(file_get_contents('php://input'), true);
+$user_id = $_SESSION["user"]["id"];
+$onesignal_id = $data['user_id'];
+
+// Adicionar coluna se não existir
+$conn->query("ALTER TABLE bvf_alertas_utilizadores ADD COLUMN onesignal_id VARCHAR(255) NULL");
+
+$stmt = $conn->prepare("UPDATE bvf_alertas_utilizadores SET onesignal_id = ? WHERE id = ?");
+$stmt->bind_param("si", $onesignal_id, $user_id);
+$stmt->execute();
+
+echo json_encode(['success' => true]);
+?>
+Passo 4: Criar o ficheiro para enviar notificações
+Cria ajax/enviar_notificacao.php:
+
+php
+<?php
+session_start();
+include("../includes/db.php");
+include("../includes/onesignal_config.php");
+
+if ($_SESSION["user"]["tipo"] != "admin") {
+    http_response_code(403);
+    echo json_encode(['error' => 'Acesso negado']);
+    exit();
+}
+
+$alerta_id = $_POST['alerta_id'];
+$tipo = $_POST['tipo'];
+$local = $_POST['local'];
+
+// Buscar todos os utilizadores com notificações ativas
+$users = $conn->query("SELECT onesignal_id FROM bvf_alertas_utilizadores WHERE onesignal_id IS NOT NULL");
+
+$player_ids = [];
+while ($user = $users->fetch_assoc()) {
+    $player_ids[] = $user['onesignal_id'];
+}
+
+if (empty($player_ids)) {
+    echo json_encode(['success' => false, 'message' => 'Nenhum utilizador com notificações']);
+    exit();
+}
+
+// Montar a notificação
+$content = [
+    "en" => "🚨 NOVO ALERTA #$alerta_id: $tipo em $local"
+];
+
+$headings = [
+    "en" => "BVF Alertas"
+];
+
+$data = [
+    "app_id" => ONESIGNAL_APP_ID,
+    "include_player_ids" => $player_ids,
+    "headings" => $headings,
+    "contents" => $content,
+    "url" => "https://lemm.pt/operacional.php",
+    "data" => [
+        "alerta_id" => $alerta_id,
+        "tipo" => $tipo
+    ],
+    "android_channel_id" => "alerts",
+    "small_icon" => "https://cdn-icons-png.flaticon.com/512/180/180305.png",
+    "large_icon" => "https://cdn-icons-png.flaticon.com/512/180/180305.png"
+];
+
+$fields = json_encode($data);
+
+$ch = curl_init();
+curl_setopt($ch, CURLOPT_URL, "https://onesignal.com/api/v1/notifications");
+curl_setopt($ch, CURLOPT_HTTPHEADER, [
+    'Content-Type: application/json; charset=utf-8',
+    'Authorization: Basic ' . ONESIGNAL_API_KEY
+]);
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_POST, true);
+curl_setopt($ch, CURLOPT_POSTFIELDS, $fields);
+
+$response = curl_exec($ch);
+curl_close($ch);
+
+echo $response;
+?>
+Passo 5: Atualizar o admin.php
+No admin.php, encontra a parte onde crias o alerta e substitui por:
+
+php
+// Processar criação de alerta
+if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['criar'])) {
+    $tipo = $_POST['tipo'];
+    $local = $_POST['local'];
+    $freguesia = $_POST['freguesia'];
+    $local_detalhe = $_POST['local_detalhe'];
+    $viatura = $_POST['viatura'];
+    $necessarios = (int)$_POST['necessarios'];
+
+    $stmt = $conn->prepare("INSERT INTO bvf_alertas_alertas (tipo, localizacao, freguesia, local_detalhe, viatura, operacionais_necessarios) VALUES (?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("sssssi", $tipo, $local, $freguesia, $local_detalhe, $viatura, $necessarios);
+    
+    if ($stmt->execute()) {
+        $novo_id = $stmt->insert_id;
+        
+        // Enviar notificação OneSignal
+        $ch = curl_init();
+        $postData = [
+            'alerta_id' => $novo_id,
+            'tipo' => $tipo,
+            'local' => $local
+        ];
+        
+        curl_setopt($ch, CURLOPT_URL, "ajax/enviar_notificacao.php");
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($postData));
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/x-www-form-urlencoded'
+        ]);
+        
+        $resultado = curl_exec($ch);
+        curl_close($ch);
+        
+        $mensagem_sucesso = "Alerta criado com sucesso! Notificações enviadas.";
+    } else {
+        $mensagem_erro = "Erro ao criar alerta: " . $stmt->error;
+    }
+    $stmt->close();
+}
+Passo 6: Adicionar botão de notificações no operacional.php
+No header do operacional.php, adiciona um botão para o utilizador saber que pode ativar notificações:
+
+html
+<div class="header">
+    <h1><i class="fas fa-fire-extinguisher" style="color:#667eea;"></i> Área Operacional</h1>
+    <div style="display: flex; gap: 10px;">
+        <div id="onesignal-bell-container"></div>
+        <a href="logout.php" class="logout"><i class="fas fa-sign-out-alt"></i> Sair</a>
+    </div>
+</div>
+✅ Testar
+Faz login como operacional (bombeiro1 / 123)
+
+Clica no sino que aparece no canto inferior direito para ativar as notificações
+
+Autoriza as notificações no browser
+
+Faz login como admin e cria um novo alerta
+
+Deves receber uma notificação no telemóvel/computador
+
+📱 No telemóvel
+Para receber notificações no telemóvel:
+
+Abre o site no browser do telemóvel (Chrome, Safari, etc.)
+
+Ativa as notificações clicando no sino
+
+Mantém o browser aberto (pode estar em background)
+
+Quando o admin criar um alerta, vais receber!

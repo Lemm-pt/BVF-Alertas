@@ -7,6 +7,7 @@ if ($_SESSION["user"]["tipo"] != "admin") {
 }
 
 // Processar criação de alerta
+// Processar criação de alerta
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['criar'])) {
     $tipo = $_POST['tipo'];
     $local = $_POST['local'];
@@ -17,10 +18,34 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['criar'])) {
 
     $stmt = $conn->prepare("INSERT INTO bvf_alertas_alertas (tipo, localizacao, freguesia, local_detalhe, viatura, operacionais_necessarios) VALUES (?, ?, ?, ?, ?, ?)");
     $stmt->bind_param("sssssi", $tipo, $local, $freguesia, $local_detalhe, $viatura, $necessarios);
-    $stmt->execute();
-    $stmt->close();
     
-    $mensagem_sucesso = "Alerta criado com sucesso!";
+    if ($stmt->execute()) {
+        $novo_id = $stmt->insert_id;
+        
+        // Enviar notificação OneSignal
+        $ch = curl_init();
+        $postData = [
+            'alerta_id' => $novo_id,
+            'tipo' => $tipo,
+            'local' => $local
+        ];
+        
+        curl_setopt($ch, CURLOPT_URL, "ajax/enviar_notificacao.php");
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($postData));
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, [
+            'Content-Type: application/x-www-form-urlencoded'
+        ]);
+        
+        $resultado = curl_exec($ch);
+        curl_close($ch);
+        
+        $mensagem_sucesso = "Alerta criado com sucesso! Notificações enviadas.";
+    } else {
+        $mensagem_erro = "Erro ao criar alerta: " . $stmt->error;
+    }
+    $stmt->close();
 }
 
 // Processar edição de alerta

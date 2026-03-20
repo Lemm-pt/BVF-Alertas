@@ -15,6 +15,18 @@ if (!isset($_SESSION["user"])) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <!-- OneSignal SDK - Código oficial do dashboard -->
+    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+    <script>
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(async function(OneSignal) {
+            await OneSignal.init({
+                appId: "97a45edd-6cb7-446d-9f2b-94aeb325bb96",
+            });
+        });
+    </script>
+    
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
@@ -425,13 +437,8 @@ if (!isset($_SESSION["user"])) {
 <body>
     <div class="container">
         <div class="header">
-            <h1>
-                <i class="fas fa-fire-extinguisher"></i>
-                Área Operacional
-            </h1>
-            <a href="logout.php" class="logout">
-                <i class="fas fa-sign-out-alt"></i> Sair
-            </a>
+            <h1><i class="fas fa-fire-extinguisher"></i> Área Operacional</h1>
+            <a href="logout.php" class="logout"><i class="fas fa-sign-out-alt"></i> Sair</a>
         </div>
         
         <div id="alertas-container" class="alertas-grid">
@@ -701,7 +708,6 @@ if (!isset($_SESSION["user"])) {
                 });
                 const data = await response.text();
                 
-                // Notificação moderna (simples)
                 const notificacao = document.createElement('div');
                 notificacao.style.cssText = `
                     position: fixed;
