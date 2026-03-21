@@ -497,10 +497,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <span class="cred-badge" onclick="preencherCredenciais('admin', '123')">
                         <i class="fas fa-user-shield"></i> admin / 123
                     </span>
+                    <span class="cred-badge" onclick="preencherCredenciais('admin', '123')">
+                        <i class="fas fa-user-shield"></i> Comandante / 123
+                    </span>
                     <span class="cred-badge" onclick="preencherCredenciais('bombeiro1', '123')">
                         <i class="fas fa-firefighter"></i> bombeiro1 / 123
                     </span>
                     <span class="cred-badge" onclick="preencherCredenciais('Gustavo', '123')">
+                        <i class="fas fa-user"></i> Manuel / 123
+                    </span>
+                     <span class="cred-badge" onclick="preencherCredenciais('Gustavo', '123')">
                         <i class="fas fa-user"></i> Gustavo / 123
                     </span>
                 </div>
